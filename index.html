@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>カードにおまかせ</title>
+  <link rel="manifest" href="./manifest.json">
+  <style>
+    :root {
+      --primary-color: #f48fb1;
+      --secondary-color: #fce4ec;
+      --text-color: #4a4a4a;
+      --bg-color: #fffafb;
+      --card-bg: #fff;
+      --shadow: 0 4px 6px rgba(244, 143, 177, 0.2);
+      --transition: all 0.3s ease;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Hiragino Maru Gothic ProN', 'Quicksand', 'Rounded M+ 1c', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    header {
+      background-color: var(--primary-color);
+      color: white;
+      padding: 16px;
+      text-align: center;
+      font-size: 1.2rem;
+      font-weight: bold;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .header-btn {
+      background: none;
+      border: none;
+      color: white;
+      font-size: 1rem;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      position: relative;
+    }
+
+    .view {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      height: 100%;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* Common Components */
+    .btn {
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 24px;
+      font-size: 1rem;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: var(--transition);
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(244, 143, 177, 0.3);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      background-color: #e0e0e0;
+      color: #333;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    .btn-danger {
+      background-color: #ff5252;
+      box-shadow: 0 4px 6px rgba(255, 82, 82, 0.2);
+    }
+
+    input, textarea, select {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid var(--secondary-color);
+      border-radius: 12px;
+      font-size: 1rem;
+      outline: none;
+      transition: var(--transition);
+      background: white;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--primary-color);
+    }
+
+    /* Settings View */
+    .settings-section {
+      background: white;
+      padding: 16px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .settings-section h2 {
+      font-size: 1.1rem;
+      margin-bottom: 12px;
+      color: var(--primary-color);
+      border-bottom: 2px dashed var(--secondary-color);
+      padding-bottom: 8px;
+    }
+
+    .deck-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--secondary-color);
+    }
+
+    .deck-item:last-child {
+      border-bottom: none;
+    }
+
+    .deck-info {
+      flex: 1;
+      margin-right: 8px;
+    }
+    
+    .deck-name {
+      font-weight: bold;
+      margin-bottom: 4px;
+      word-break: break-all;
+    }
+
+    .deck-size {
+      font-size: 0.85rem;
+      color: #888;
+    }
+
+    .deck-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .deck-actions button {
+      padding: 6px 12px;
+      font-size: 0.85rem;
+    }
+
+    /* Edit Deck View */
+    .card-edit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .card-edit-item {
+      background: var(--secondary-color);
+      padding: 12px;
+      border-radius: 12px;
+    }
+
+    .card-edit-item label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: bold;
+      font-size: 0.9rem;
+      color: var(--primary-color);
+    }
+
+    .card-edit-item textarea {
+      height: 80px;
+      resize: none;
+    }
+
+    /* Play View */
+    .cards-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+      gap: 12px;
+      padding: 16px;
+      justify-items: center;
+      align-content: center;
+      flex: 1;
+    }
+
+    .card {
+      width: 70px;
+      height: 100px;
+      perspective: 1000px;
+      cursor: pointer;
+    }
+
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transition: transform 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+
+    .card.flipped .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-front, .card-back {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      backface-visibility: hidden;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .card-front {
+      background: linear-gradient(135deg, #f8bbd0, #f48fb1);
+      border: 2px solid white;
+    }
+
+    .card-front::after {
+      content: '✦';
+      font-size: 2rem;
+      color: white;
+      opacity: 0.8;
+    }
+
+    .card-back {
+      background-color: white;
+      border: 2px solid var(--primary-color);
+      transform: rotateY(180deg);
+    }
+
+    /* Result View */
+    .result-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 32px;
+    }
+
+    .result-card {
+      background: white;
+      border: 4px solid var(--primary-color);
+      border-radius: 24px;
+      padding: 32px;
+      width: 85%;
+      max-width: 320px;
+      min-height: 240px;
+      box-shadow: 0 10px 20px rgba(244, 143, 177, 0.3);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      font-size: 1.3rem;
+      font-weight: bold;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      overflow-y: auto;
+      word-break: break-all;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background-color: rgba(0,0,0,0.8);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 24px;
+      transition: transform 0.3s ease;
+      z-index: 1000;
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Media query for larger screens just in case */
+    @media (min-width: 600px) {
+      .card {
+        width: 100px;
+        height: 140px;
+      }
+      .cards-container {
+        grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div id="header-left" style="width: 80px; text-align: left;"></div>
+    <div id="header-title">カードにおまかせ</div>
+    <div id="header-right" style="width: 80px; text-align: right;">
+      <button class="header-btn" id="btn-to-settings">設定 ⚙️</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- View: Play -->
+    <div id="view-play" class="view active">
+      <div class="cards-container" id="cards-container">
+        <!-- Cards will be generated here -->
+      </div>
+      <div style="text-align: center; color: var(--primary-color); font-weight: bold; margin-bottom: 16px;">
+        1枚だけ選んでタップしてね✧
+      </div>
+    </div>
+
+    <!-- View: Result -->
+    <div id="view-result" class="view">
+      <div class="result-container">
+        <div class="result-card" id="result-text"></div>
+        <button class="btn" id="btn-back-to-play">もう一度引く</button>
+      </div>
+    </div>
+
+    <!-- View: Settings -->
+    <div id="view-settings" class="view">
+      <div class="settings-section">
+        <h2>使用するデッキ</h2>
+        <select id="select-active-deck"></select>
+      </div>
+
+      <div class="settings-section">
+        <h2>デッキ一覧 <span id="deck-count">(0/10)</span></h2>
+        <div id="deck-list">
+          <!-- Deck items will be generated here -->
+        </div>
+        <button class="btn" id="btn-new-deck" style="width: 100%; margin-top: 16px;">＋ 新規デッキ作成</button>
+      </div>
+    </div>
+
+    <!-- View: Edit Deck -->
+    <div id="view-edit-deck" class="view">
+      <div class="settings-section">
+        <h2>デッキ編集</h2>
+        <div style="margin-bottom: 12px;">
+          <label style="display: block; font-size: 0.9rem; margin-bottom: 4px; font-weight: bold;">デッキ名</label>
+          <input type="text" id="edit-deck-name" placeholder="例: 今日の運勢">
+        </div>
+        <div style="margin-bottom: 12px;">
+          <label style="display: block; font-size: 0.9rem; margin-bottom: 4px; font-weight: bold;">カード枚数 (2〜13枚)</label>
+          <input type="number" id="edit-deck-size" min="2" max="13" value="5">
+        </div>
+        <button class="btn btn-secondary" id="btn-generate-cards" style="width: 100%; margin-bottom: 16px; font-size: 0.9rem;">枚数を適用してカード入力欄を更新</button>
+        
+        <div class="card-edit-list" id="card-edit-list">
+          <!-- Textareas for cards -->
+        </div>
+      </div>
+      <div style="display: flex; gap: 16px; margin-top: 16px; margin-bottom: 32px;">
+        <button class="btn btn-secondary" id="btn-cancel-edit" style="flex: 1;">キャンセル</button>
+        <button class="btn" id="btn-save-deck" style="flex: 1;">保存</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast">メッセージ</div>
+
+  <script>
+    // --- Data Management ---
+    const MAX_DECKS = 10;
+    const STORAGE_KEY = 'kado-ni-omakase-data';
+
+    let appData = {
+      activeDeckId: null,
+      decks: []
+    };
+
+    function loadData() {
+      const data = localStorage.getItem(STORAGE_KEY);
+      if (data) {
+        try {
+          appData = JSON.parse(data);
+        } catch (e) {
+          console.error("Data parse error", e);
+        }
+      }
+      
+      // Default data if empty
+      if (appData.decks.length === 0) {
+        const defaultDeck = {
+          id: Date.now().toString(),
+          name: 'サンプルデッキ (おみくじ)',
+          size: 4,
+          cards: ['大吉', '中吉', '小吉', '凶']
+        };
+        appData.decks.push(defaultDeck);
+        appData.activeDeckId = defaultDeck.id;
+        saveData();
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    }
+
+    function getActiveDeck() {
+      return appData.decks.find(d => d.id === appData.activeDeckId) || appData.decks[0];
+    }
+
+    // --- View Management ---
+    let currentEditingDeckId = null;
+
+    function switchView(viewId) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
+
+      const headerBtnSettings = document.getElementById('btn-to-settings');
+      const headerLeft = document.getElementById('header-left');
+      
+      headerBtnSettings.style.display = 'none';
+      headerLeft.innerHTML = '';
+
+      if (viewId === 'view-play') {
+        headerBtnSettings.style.display = 'block';
+        headerBtnSettings.textContent = '設定 ⚙️';
+        headerBtnSettings.onclick = () => switchView('view-settings');
+        renderPlayView();
+      } else if (viewId === 'view-result') {
+        // No header buttons in result
+      } else if (viewId === 'view-settings') {
+        headerLeft.innerHTML = '<button class="header-btn">◀ 戻る</button>';
+        headerLeft.querySelector('button').onclick = () => switchView('view-play');
+        renderSettingsView();
+      } else if (viewId === 'view-edit-deck') {
+        headerLeft.innerHTML = '<button class="header-btn">◀ 戻る</button>';
+        headerLeft.querySelector('button').onclick = () => switchView('view-settings');
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    // --- Play View Logic ---
+    function renderPlayView() {
+      const container = document.getElementById('cards-container');
+      container.innerHTML = '';
+      
+      const deck = getActiveDeck();
+      if (!deck) return;
+
+      // Shuffle cards logic
+      let indices = Array.from({length: deck.size}, (_, i) => i);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+
+      indices.forEach((cardIndex) => {
+        const cardEl = document.createElement('div');
+        cardEl.className = 'card';
+        cardEl.innerHTML = `
+          <div class="card-inner">
+            <div class="card-front"></div>
+            <div class="card-back"></div>
+          </div>
+        `;
+        
+        cardEl.onclick = () => {
+          // Disable clicking other cards
+          document.querySelectorAll('.card').forEach(c => c.style.pointerEvents = 'none');
+          cardEl.classList.add('flipped');
+          
+          setTimeout(() => {
+            document.getElementById('result-text').textContent = deck.cards[cardIndex] || '';
+            switchView('view-result');
+          }, 800); // Wait for animation
+        };
+
+        container.appendChild(cardEl);
+      });
+    }
+
+    document.getElementById('btn-back-to-play').onclick = () => {
+      switchView('view-play');
+    };
+
+    // --- Settings View Logic ---
+    function renderSettingsView() {
+      const select = document.getElementById('select-active-deck');
+      select.innerHTML = '';
+      appData.decks.forEach(deck => {
+        const option = document.createElement('option');
+        option.value = deck.id;
+        option.textContent = deck.name;
+        if (deck.id === appData.activeDeckId) option.selected = true;
+        select.appendChild(option);
+      });
+
+      select.onchange = (e) => {
+        appData.activeDeckId = e.target.value;
+        saveData();
+        showToast('使用するデッキを変更いたしましたわ');
+      };
+
+      const deckList = document.getElementById('deck-list');
+      deckList.innerHTML = '';
+      document.getElementById('deck-count').textContent = `(${appData.decks.length}/${MAX_DECKS})`;
+
+      appData.decks.forEach(deck => {
+        const item = document.createElement('div');
+        item.className = 'deck-item';
+        item.innerHTML = `
+          <div class="deck-info">
+            <div class="deck-name">${escapeHtml(deck.name)}</div>
+            <div class="deck-size">${deck.size}枚</div>
+          </div>
+          <div class="deck-actions">
+            <button class="btn btn-secondary btn-edit" data-id="${deck.id}">編集</button>
+            <button class="btn btn-danger btn-delete" data-id="${deck.id}">削除</button>
+          </div>
+        `;
+        deckList.appendChild(item);
+      });
+
+      document.querySelectorAll('.btn-edit').forEach(btn => {
+        btn.onclick = (e) => openEditDeck(e.target.getAttribute('data-id'));
+      });
+      document.querySelectorAll('.btn-delete').forEach(btn => {
+        btn.onclick = (e) => deleteDeck(e.target.getAttribute('data-id'));
+      });
+
+      const btnNew = document.getElementById('btn-new-deck');
+      btnNew.disabled = appData.decks.length >= MAX_DECKS;
+      if (appData.decks.length >= MAX_DECKS) {
+        btnNew.style.opacity = '0.5';
+      } else {
+        btnNew.style.opacity = '1';
+      }
+    }
+
+    document.getElementById('btn-new-deck').onclick = () => {
+      if (appData.decks.length >= MAX_DECKS) {
+        showToast('デッキは最大10個までですわ');
+        return;
+      }
+      openEditDeck(null);
+    };
+
+    function deleteDeck(id) {
+      if (appData.decks.length <= 1) {
+        showToast('デッキは最低1つ必要ですわ');
+        return;
+      }
+      if (confirm('本当にこのデッキを削除してもよろしいですか？（この操作は取り消せません）')) {
+        appData.decks = appData.decks.filter(d => d.id !== id);
+        if (appData.activeDeckId === id) {
+          appData.activeDeckId = appData.decks[0].id;
+        }
+        saveData();
+        renderSettingsView();
+        showToast('デッキを削除いたしましたわ');
+      }
+    }
+
+    // --- Edit Deck Logic ---
+    function openEditDeck(id) {
+      currentEditingDeckId = id;
+      const nameInput = document.getElementById('edit-deck-name');
+      const sizeInput = document.getElementById('edit-deck-size');
+      
+      if (id) {
+        const deck = appData.decks.find(d => d.id === id);
+        nameInput.value = deck.name;
+        sizeInput.value = deck.size;
+        renderCardEditList(deck.size, deck.cards);
+      } else {
+        nameInput.value = '';
+        sizeInput.value = '5';
+        renderCardEditList(5, []);
+      }
+      switchView('view-edit-deck');
+    }
+
+    function renderCardEditList(size, existingCards) {
+      const list = document.getElementById('card-edit-list');
+      list.innerHTML = '';
+      for (let i = 0; i < size; i++) {
+        const item = document.createElement('div');
+        item.className = 'card-edit-item';
+        item.innerHTML = `
+          <label>カード ${i + 1}</label>
+          <textarea class="card-input" maxlength="140" placeholder="テキストを入力...">${escapeHtml(existingCards[i] || '')}</textarea>
+        `;
+        list.appendChild(item);
+      }
+    }
+
+    document.getElementById('btn-generate-cards').onclick = () => {
+      let size = parseInt(document.getElementById('edit-deck-size').value, 10);
+      if (isNaN(size) || size < 2 || size > 13) {
+        showToast('枚数は2〜13枚で指定してくださいませ');
+        return;
+      }
+      
+      // Keep existing inputs
+      const existingCards = Array.from(document.querySelectorAll('.card-input')).map(ta => ta.value);
+      renderCardEditList(size, existingCards);
+    };
+
+    document.getElementById('btn-cancel-edit').onclick = () => {
+      switchView('view-settings');
+    };
+
+    document.getElementById('btn-save-deck').onclick = () => {
+      const name = document.getElementById('edit-deck-name').value.trim() || '名称未設定デッキ';
+      const size = parseInt(document.getElementById('edit-deck-size').value, 10);
+      
+      if (isNaN(size) || size < 2 || size > 13) {
+        showToast('枚数は2〜13枚で指定してくださいませ');
+        return;
+      }
+
+      const cards = Array.from(document.querySelectorAll('.card-input')).map(ta => ta.value.trim());
+
+      if (currentEditingDeckId) {
+        const deck = appData.decks.find(d => d.id === currentEditingDeckId);
+        deck.name = name;
+        deck.size = size;
+        deck.cards = cards;
+      } else {
+        const newDeck = {
+          id: Date.now().toString(),
+          name: name,
+          size: size,
+          cards: cards
+        };
+        appData.decks.push(newDeck);
+        if (appData.decks.length === 1) {
+          appData.activeDeckId = newDeck.id;
+        }
+      }
+
+      saveData();
+      showToast('デッキを保存いたしましたわ');
+      switchView('view-settings');
+    };
+
+    // --- Utils ---
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/[&<>'"]/g, 
+        tag => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          "'": '&#39;',
+          '"': '&quot;'
+        }[tag] || tag)
+      );
+    }
+
+    // --- Init ---
+    window.onload = () => {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js')
+          .then(() => console.log('Service Worker Registered'))
+          .catch(err => console.error('Service Worker Error', err));
+      }
+      loadData();
+      switchView('view-play');
+    };
+
+  </script>
+</body>
+</html>
